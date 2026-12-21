@@ -1,197 +1,122 @@
-# Terrain Diffusion Mod [[Modrinth]](https://modrinth.com/mod/terrain-diffusion)
+# Terrain Diffusion NeoForge
 
-#### UPDATE: The research behind this mod has been accepted to SIGGRAPH 2026, the world's premier graphics conference! That means the research was officially peer reviewed and recognized as a significant contribution to the field. Enjoy the mod!
+This is the NeoForge 26.4 port of [Terrain Diffusion](https://github.com/xandergos/terrain-diffusion-mc) by [xandergos](https://github.com/xandergos), a Minecraft mod that generates realistic terrain with diffusion models. The original research behind the mod was accepted to SIGGRAPH 2026.
 
-This is a Minecraft multiplateform mod integrating [Terrain Diffusion](https://github.com/xandergos/terrain-diffusion).
-
-## Which version should I use?
-
-Three builds are available on the [Releases](https://github.com/xandergos/terrain-diffusion-mc/releases) page:
-
-**The CPU build is slow unless you are on MacOS.**
-
-| Build                     | Supports                    | Setup required                          |
-|---------------------------| --------------------------- | --------------------------------------- |
-| **Windows** (recommended) | Windows with any modern GPU | None                                    |
-| **CUDA**                  | NVIDIA GPUs                 | [CUDA + cuDNN install](CUDA_INSTALL.md) |
-| **CPU**                   | Everything else             | None                                    |
-
-> **Mac users:** the CPU build automatically uses CoreML for hardware acceleration on Apple Silicon. No extra setup is needed.
-
-Use the `-cuda` build only if you are on Linux, or have an NVIDIA GPU and prefer CUDA (may improve performance).
+The fork is based on the upstream `develop` branch (version 2.3.0, Minecraft 1.21.11) and ports it to Minecraft 26.4 and NeoForge `26.4.0.34-beta`. It keeps the original terrain pipeline and biome set without the extra hydrology, caves, biomes and landforms added by Orogeny. The Fabric module is removed; this repository builds and ships the NeoForge mod only.
 
 ## Requirements
 
-- Windows with a GPU OR Linux with an NVIDIA GPU is strongly recommended. CPU inference works but is very slow.
-- VRAM (GPU RAM) needed: 1.5GB
-- RAM needed: 2.5GB (May need to increase Minecraft's RAM allocation)
+- Minecraft 26.4 with NeoForge `26.4.0.34-beta` or a newer 26.4 build
+- Java 25 or newer
+- A GPU with about 1.5 GB of free VRAM (DirectML on Windows, or CUDA on supported NVIDIA systems); the CPU build works without a GPU but is slow except on Apple Silicon, where it uses CoreML
+- About 2.5 GB of extra RAM for the models
+- An internet connection the first time the mod loads so it can download the models (about 2.5 GB) into `.minecraft/terrain-diffusion-models`
+- No Fabric API is needed
 
-One of the following:
-- Minecraft with [Fabric](https://fabricmc.net/) and the [Fabric API Mod](https://modrinth.com/mod/fabric-api) installed
-- Minecraft with [NeoForge](https://neoforged.net/) installed
+## Which build should I use?
 
-## Usage
+| Build | Use on | Setup |
+| --- | --- | --- |
+| **windows** (recommended) | Windows with any modern GPU (DirectML) | None |
+| **cuda** | NVIDIA GPUs on Linux (or Windows if you prefer CUDA) | [CUDA + cuDNN install](CUDA_INSTALL.md) |
+| **cpu** | Everything else; uses CoreML on Apple Silicon Macs | None |
 
-**If using CUDA build:** First see [CUDA_INSTALL.md](CUDA_INSTALL.md).
+All three variants target the same Minecraft and NeoForge versions.
 
-1. Download the mod jar from [Releases](https://github.com/xandergos/terrain-diffusion-mc/releases) for your Minecraft version and place it in your Minecraft `mods/` folder. Make sure the Minecraft version matches.
-2. Launch Minecraft, at least once online to download the models (~2.5GB).
-3. Create a world, and select the **Terrain Diffusion** world type. Click **Customize** to set the `World Scale` (see [Per-world settings](#per-world-settings) below).
-4. The mod will search for a land spawn point near the world origin automatically. If the area around (0, 0) is entirely ocean, it may take a moment to find land. Use `/td-explore` (see below) to scout the world further.
+## Getting started
 
-## Exploring the World
+1. Put the NeoForge jar for your build in the NeoForge `mods/` folder.
+2. Launch Minecraft once while online so the models can download. They are downloaded and loaded when the game starts.
+3. Create a world and choose **Terrain Diffusion** as the world type.
+4. Click **Customize** and set the world scale (1 to 6; 2 is a good balance). See [World scale](#world-scale).
+5. The mod searches for a land spawn near the world origin. If the area around (0, 0) is all ocean, the search can take a little longer.
 
-The mod includes a built-in terrain explorer web UI. Run the `/td-explore` command in-game; it will print a clickable link (e.g. `http://localhost:19801`) that opens an interactive map in your browser. Click the map on the left to open a "detailed view". Click the detailed view to get coordinates in the bottom left. You can also filter for certain climates.
+## Commands
 
-Use the explorer to scout continents, mountains, islands, and other interesting terrain before venturing out in Minecraft.
+| Command | What it does |
+| --- | --- |
+| `/td-explore` | Starts the local terrain explorer and prints a link (for example `http://localhost:19801`) to open in a browser. Click the coarse map for a detailed view with coordinates, and use the layer filters to inspect terrain and climate. |
 
 ## Configuration
 
-Edit `config/terrain-diffusion-mc.properties` (created automatically on first launch):
+Settings live in `config/terrain-diffusion-mc.properties`, created on first launch:
 
 ```
-# Terrain Diffusion MC configuration
-
-# Inference device: "cpu", "gpu", or "auto" (try GPU first then fall back to CPU).
-# "gpu" uses DirectML on the -windows build, or CUDA on the -cuda build.
-# GPU builds default to "gpu" so startup fails loudly if no GPU is detected.
-# CPU build defaults to "auto": uses CoreML on macOS, otherwise CPU.
+# Inference device: "cpu", "gpu", or "auto" (try GPU first and fall back to CPU).
+# On the CPU build this is treated as "auto".
 inference.device=gpu
 
-# Offload inactive models from VRAM between pipeline stages.
-# Keeps peak VRAM to ~1.5-2 GB. Set to false if you have ~2.5+ GB free for slightly
-# faster generation.
+# Keep only one model on the GPU at a time (about 1.5-2 GB VRAM). Set to false with ~2.5+ GB free
+# for faster generation because model swaps cost time.
 inference.offload_models=true
 
-# Validate SHA-256 for pre-existing files in .minecraft/terrain-diffusion-models.
-# Set to false if you want to provide custom models/config files without hash checks.
+# Validate SHA-256 hashes of the model files on disk.
 validate_model=true
 
-# Port for the local terrain explorer web UI (/td-explore).
+# Port for the local explorer web UI started by /td-explore.
 explorer.port=19801
 
-# Spawn search: coarse-pixel region sizes for finding a land spawn near (0, 0).
-# Starts at initial_size x initial_size and expands by 8 each step up to max_size x max_size.
-# Each coarse pixel covers a large area (hundreds of blocks), so 16–128 is typically sufficient.
+# Terrain generation region side length in blocks; a power of two such as 128, 256, 512 or 1024.
+# Larger tiles generate in larger batches; smaller tiles are more responsive.
+tile_size=256
+
+# Coarse-pixel region sizes used while searching for a land spawn.
 spawn_search.initial_size=16
 spawn_search.max_size=128
 ```
 
-### Per-world settings
+### World scale
 
-For Terrain Diffusion worlds, click **Customize** in world creation and set:
+The world scale is chosen in the world creation screen and saved with the world:
 
-- `World Scale` (integer `1..6`)
+- Scale `n` means one block covers `30 / n` real-world metres (`scale=1` is 30 m/block, `scale=2` is 15 m/block, up to `scale=6` at 5 m/block).
+- The world height per scale is set by the pre-registered dimension types (`terrain_diffusion_scale_1` to `terrain_diffusion_scale_6`), so tall terrain is not clipped as easily.
+- Lower scales invoke the model more often (more GPU load). Higher scales make taller worlds (more CPU and memory load).
 
-This value is saved with the world save and affects:
+## Troubleshooting
 
-- how many real-world meters each block represents (`scale=1` => `30m/block`, `scale=2` => `15m/block`, etc.)
-- world max height for newly created worlds (assumes tallest point is 10000 real-world meters)
-- 2 is recommended for a good balance of scale and playability. Use 1 for smaller, more compressed worlds.
-- Lower values put more stress on the GPU (Terrain Diffusion runs more often), while higher values put more stress on the CPU (larger world height). Most modern GPUs will be bottlenecked by the CPU around scale 2 or 3.
+- **A dynamic link library (DLL) initialization routine failed:** update to a current Java 25 runtime.
+- **LoadLibrary failed with error 126 (CUDA build only):** CUDA or cuDNN is not installed correctly; see [CUDA_INSTALL.md](CUDA_INSTALL.md).
+- **`Failed to load terrain-diffusion models`:** usually not enough RAM. The models need about 2.5 GB of RAM in addition to Minecraft.
+- **Slow first chunks or empty chunks while moving:** the diffusion model runs on the GPU or CPU whenever a new 256-block tile is requested. On integrated GPUs the first visit to an area is noticeably slower. Let the chunk finish loading before moving on.
+- **The game reports a different NeoForge version:** this port targets NeoForge `26.4.0.34-beta`; newer 26.4 beta builds may require an update.
 
-## Common Issues
+Report port-specific problems on the [ZUNNIA issue tracker](https://github.com/ZUNNIA/terrain-diffusion-neoforge/issues). Problems shared with the original mod can also be reported on the [upstream issue tracker](https://github.com/xandergos/terrain-diffusion-mc/issues).
 
-**A dynamic link library (DLL) initialization routine failed**
+## Building from source
 
-This can happen for some older Java versions. Please update to the most recent version of Java 21 or higher. The [latest Microsoft OpenJDK 21](https://learn.microsoft.com/en-us/java/openjdk/download) version is known to work.
-
-**LoadLibrary failed with error 126** *(CUDA build only)*
-
-This is typically due to an improper CUDA or cuDNN installation. See [CUDA_INSTALL.md](CUDA_INSTALL.md) for troubleshooting steps.
-
-**java.lang.IllegalStateException: Failed to load terrain-diffusion models**
-
-This typically indicates an "out of memory" error (the logs should show this as well).
-Terrain Diffusion's models take up about 2.5GB of RAM, so make sure to allocate enough RAM to account for this.
-
-**If your issue is still not resolved, please [raise it here](https://github.com/xandergos/terrain-diffusion-mc/issues/new).**
-
-## Building from Source
-
-An internet connection is required during the build to fetch the pinned model manifest metadata from Hugging Face.
-
-The `-windows` build requires `libs/onnxruntime-dml.jar`, which is provided as part of the repo. See [Building onnxruntime with DirectML](#building-onnxruntime-with-directml) to build from source.
-
-### Build task layout
-
-Use `Windows` in commands when you want the DirectML build. The old `Dml` task names still work as aliases, but the readable names are preferred.
-
-| What you want | Command |
-|---------------|---------|
-| Fabric + NeoForge, Windows/DirectML | `./gradlew buildWindows` |
-| Fabric + NeoForge, CUDA | `./gradlew buildCuda` |
-| Fabric + NeoForge, CPU/CoreML | `./gradlew buildCpu` |
-| Every loader and every variant | `./gradlew buildRelease` |
-| Every loader/variant, copied into `build/release/` | `./gradlew collectReleaseJars` |
-| Fabric only, Windows/DirectML | `./gradlew buildFabricWindows` |
-| Fabric only, CUDA | `./gradlew buildFabricCuda` |
-| Fabric only, CPU/CoreML | `./gradlew buildFabricCpu` |
-| Every Fabric variant | `./gradlew buildFabricAll` |
-| NeoForge only, Windows/DirectML | `./gradlew buildNeoForgeWindows` |
-| NeoForge only, CUDA | `./gradlew buildNeoForgeCuda` |
-| NeoForge only, CPU/CoreML | `./gradlew buildNeoForgeCpu` |
-| Every NeoForge variant | `./gradlew buildNeoForgeAll` |
-
-Equivalent direct Gradle property calls still work:
+Building requires Java 25 and internet access because the build fetches the pinned model manifest metadata from Hugging Face.
 
 ```
-./gradlew build -PuseDml=true
-./gradlew build -PuseCuda=true
-./gradlew build -PuseCpu=true
-./gradlew :fabric:build -PuseDml=true
-./gradlew :neoforge:build -PuseDml=true
+./gradlew build -PuseDml=true    # Windows (DirectML), the default
+./gradlew build -PuseCuda=true   # CUDA
+./gradlew build -PuseCpu=true    # CPU (and CoreML on macOS)
+./gradlew buildAll               # all three variants
 ```
 
-Compatibility aliases kept for existing scripts:
+Jars are written to `build/libs/` as `terrain-diffusion-neoforge-<version>-<build>+26.4.jar`. The Windows build uses `libs/onnxruntime-dml.jar` from this repository; see the [ONNX Runtime build docs](https://onnxruntime.ai/docs/build/inferencing.html) and [DirectML requirements](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html#build) to rebuild it yourself.
+
+Development runs:
 
 ```
-./gradlew buildDml
-./gradlew buildFabricDml
-./gradlew buildNeoForgeDml
-./gradlew buildAll
+./gradlew runClient
+./gradlew runServer
 ```
 
-Final jars are written under each loader module:
+## Project layout
 
-```
-fabric/build/libs/
-neoforge/build/libs/
-```
+- `common/src/main/java`: loader-neutral terrain pipeline, explorer, config and lifecycle code.
+- `common/src/client/java`: client world-scale settings screen and the world creation mixin.
+- `common/src/main/resources`: data pack JSON, assets and mixin configuration.
+- `neoforge/src/main/java`: NeoForge entrypoint and event wiring.
+- `neoforge/src/main/resources/META-INF/neoforge.mods.toml`: NeoForge mod metadata template.
 
-For release packaging, use `./gradlew collectReleaseJars`. It copies the distributable jars into:
+The mod id on NeoForge is `terrain_diffusion_mc`; the data pack namespace stays `terrain-diffusion-mc` as in the original. The registry ids remain `terrain-diffusion-mc:terrain_diffusion` and `terrain-diffusion-mc:terrain_diffusion_surface`, and the world preset remains `terrain-diffusion-mc:terrain_diffusion`.
 
-```
-build/release/fabric/
-build/release/neoforge/
-```
+## Credits and license
 
-### Building onnxruntime with DirectML
+- **Terrain Diffusion** by [xandergos](https://github.com/xandergos) (Alexander Goslin): original mod, model pipeline and research, MIT license.
+- **NeoForge 26.4 port** by [danneko1](https://github.com/danneko1), MIT license.
+- The AI models are downloaded at runtime from [xandergos/terrain-diffusion-30m-onnx](https://huggingface.co/xandergos/terrain-diffusion-30m-onnx) and are not bundled in this repository or its jars.
 
-**Requirements**
-
-- [Windows 10 SDK (10.0.17134.0)](https://developer.microsoft.com/en-us/windows/downloads/sdk-archive/index-legacy) — for Windows 10 version 1803 or newer
-- Visual Studio 2017 toolchain — install *Desktop development with C++* from the VS Installer
-- Visual Studio 2022 toolchain — same as above
-- Python 3.10+: [https://python.org/](https://python.org/)
-- CMake 3.28 or higher
-
-Keep both VS toolchains up to date. Full details at the [ONNX Runtime build docs](https://onnxruntime.ai/docs/build/inferencing.html) and the [DirectML EP requirements](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html#build).
-
-**Steps**
-
-Run all commands from the **Developer Command Prompt for VS 2022**.
-
-```
-git clone --recursive https://github.com/Microsoft/onnxruntime.git
-cd onnxruntime
-.\build.bat --config RelWithDebInfo --build_shared_lib --parallel --compile_no_warning_as_error --skip_submodule_sync --use_dml --build_java --build
-```
-
-The built jar appears in `java/build/`. Rename it to `onnxruntime-dml.jar` and place it in `libs/` in this repository.
-
-## Note For Mod Developers
-
-While modifying the AI terrain itself is quite complex, the integration with Minecraft biomes is extremely simple. The model outputs elevation + 4 climate variables, and this is converted to Minecraft biomes with hand-written rules. This is the most immediate way to improve the quality of the terrain and is relatively easy, but takes time to get realistic. The entire biome classifier is [only 250 lines](https://github.com/xandergos/terrain-diffusion-mc/blob/master/src/main/java/com/github/xandergos/terraindiffusionmc/pipeline/BiomeClassifier.java).
-
-The terrain diversity far outpaces the biome diversity and there's a real opportunity to close that gap. I'm hoping someone goes crazy with it.
+This project is released under the MIT license; see [LICENSE.txt](LICENSE.txt). The original copyright notice is kept and the port adds its own.
