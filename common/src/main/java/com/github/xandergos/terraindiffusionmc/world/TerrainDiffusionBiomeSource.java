@@ -1,7 +1,5 @@
 package com.github.xandergos.terraindiffusionmc.world;
 
-import com.github.xandergos.terraindiffusionmc.config.TerrainDiffusionConfig;
-import com.github.xandergos.terraindiffusionmc.pipeline.LocalTerrainProvider;
 import com.github.xandergos.terraindiffusionmc.pipeline.LocalTerrainProvider.HeightmapData;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.MapCodec;
@@ -21,6 +19,8 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.levelgen.RandomState;
 
 import java.util.Map;
 import java.util.function.Predicate;
@@ -87,8 +87,13 @@ public class TerrainDiffusionBiomeSource extends BiomeSource {
         return biomeIdMap.values().stream();
     }
 
+    /** The 26.4 biome source API resolves biomes through a climate-sampler-bound resolver. */
     @Override
-    public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler noise) {
+    public NoiseBiomeResolver createResolver(Climate.Sampler sampler) {
+        return this::getNoiseBiome;
+    }
+
+    private Holder<Biome> getNoiseBiome(int x, int y, int z) {
         requireBiomeIdMap();
         Holder<Biome> defaultEntry = biomeIdMap.get((short) 1);
 
@@ -96,21 +101,11 @@ public class TerrainDiffusionBiomeSource extends BiomeSource {
         int blockX = QuartPos.toBlock(x);
         int blockZ = QuartPos.toBlock(z);
 
-        int tileSize = TerrainDiffusionConfig.tileSize();
-        int tileShift = Integer.numberOfTrailingZeros(tileSize);
-
-        int tileX = blockX >> tileShift;
-        int tileZ = blockZ >> tileShift;
-
-        int blockStartX = tileX << tileShift;
-        int blockStartZ = tileZ << tileShift;
-        int blockEndX = blockStartX + tileSize;
-        int blockEndZ = blockStartZ + tileSize;
-
-        HeightmapData data = LocalTerrainProvider.getInstance().fetchHeightmap(blockStartZ, blockStartX, blockEndZ, blockEndX);
+        TerrainDiffusionDensityFunction.TileCache cache = TerrainDiffusionDensityFunction.TileCache.get();
+        HeightmapData data = cache.tile(blockX, blockZ);
         if (data != null && data.biomeIds != null) {
-            int localX = Math.max(0, Math.min(data.width  - 1, blockX - blockStartX));
-            int localZ = Math.max(0, Math.min(data.height - 1, blockZ - blockStartZ));
+            int localX = Math.max(0, Math.min(data.width - 1, blockX - cache.blockStartX));
+            int localZ = Math.max(0, Math.min(data.height - 1, blockZ - cache.blockStartZ));
             Holder<Biome> entry = biomeIdMap.get(data.biomeIds[localZ][localX]);
             if (entry != null) return entry;
         }
@@ -119,12 +114,23 @@ public class TerrainDiffusionBiomeSource extends BiomeSource {
     }
 
     @Override
-    public Pair<BlockPos, Holder<Biome>> findClosestBiome3d(BlockPos origin, int radius, int horizontalBlockCheckInterval, int verticalBlockCheckInterval, Predicate<Holder<Biome>> predicate, Climate.Sampler noiseSampler, LevelReader world) {
+    public Pair<BlockPos, Holder<Biome>> findClosestBiome3d(BlockPos origin, int radius, int horizontalBlockCheckInterval,
+                                                           int verticalBlockCheckInterval, Predicate<Holder<Biome>> predicate,
+                                                           RandomState randomState, LevelReader world) {
         return null;
     }
 
     @Override
-    public Pair<BlockPos, Holder<Biome>> findBiomeHorizontal(int x, int y, int z, int radius, int blockCheckInterval, Predicate<Holder<Biome>> predicate, RandomSource random, boolean bl, Climate.Sampler noiseSampler) {
+    public Pair<BlockPos, Holder<Biome>> findBiomeHorizontal(int x, int y, int z, int radius,
+                                                             Predicate<Holder<Biome>> predicate, RandomSource random,
+                                                             RandomState randomState) {
+        return null;
+    }
+
+    @Override
+    public Pair<BlockPos, Holder<Biome>> findBiomeHorizontal(int x, int y, int z, int radius, int blockCheckInterval,
+                                                             Predicate<Holder<Biome>> predicate, RandomSource random,
+                                                             boolean bl, RandomState randomState) {
         return null;
     }
 }

@@ -1,28 +1,25 @@
 modLoader="javafml"
-loaderVersion="${neoforge_loader_version_range}"
-license="${license}"
-issueTrackerURL=""
+loaderVersion="[4,)"
+license="${mod_license}"
+issueTrackerURL="https://github.com/ZUNNIA/terrain-diffusion-neoforge/issues"
 
 [[mods]]
 modId="${fml_mod_id}"
 namespace="${mod_id}"
-version="${version}"
+version="${mod_version}"
 displayName="${mod_name}"
-authors="${mod_author}"
+displayURL="https://github.com/ZUNNIA/terrain-diffusion-neoforge"
+authors="${authors}"
 credits="${credits}"
 description='''${description}'''
 
 [[mixins]]
 config="${mod_id}.mixins.json"
-[[mixins]]
-config="${mod_id}.client.mixins.json"
-[[mixins]]
-config="${mod_id}.neoforge.mixins.json"
 
 [[dependencies.${fml_mod_id}]]
 modId="neoforge"
 type="required"
-versionRange="${neoforge_loader_version_range}"
+versionRange="[${neo_version},)"
 ordering="NONE"
 side="BOTH"
 
@@ -32,3 +29,6 @@ type="required"
 versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
+
+[features.${fml_mod_id}]
+javaVersion="[25,)"
