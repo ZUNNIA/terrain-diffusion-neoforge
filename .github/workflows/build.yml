@@ -1,0 +1,108 @@
+# Builds the three Terrain Diffusion NeoForge jars (windows/DirectML, cuda, cpu) and attaches them to a draft GitHub release for tags.
+#
+# Release: bump mod_version in gradle.properties, add its section to CHANGELOG.md, then push a tag v<mod_version>
+# (for example v2.3.0-neoforge.1). Pushes, pull requests and manual runs only build and upload workflow artifacts.
+name: Build and Release
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        variant: [Dml, Cuda, Cpu]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the tag matches mod_version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match mod_version=$version in gradle.properties" >&2
+            exit 1
+          fi
+
+      - name: Build (${{ matrix.variant }})
+        run: ./gradlew build -Puse${{ matrix.variant }}=true --stacktrace
+
+      - name: Verify NeoForge metadata and embedded runtime
+        run: |
+          jar=$(ls build/libs/terrain-diffusion-neoforge-*.jar | grep -v sources | head -n 1)
+          echo "Checking $jar"
+          unzip -l "$jar" | grep -q 'META-INF/neoforge.mods.toml'
+          unzip -l "$jar" | grep -q 'terrain-diffusion-mc.mixins.json'
+          unzip -l "$jar" | grep -q 'META-INF/jarjar/metadata.json'
+          if unzip -l "$jar" | grep -q 'fabric.mod.json'; then
+            echo "Fabric metadata found in a NeoForge jar" >&2
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.variant }}
+          path: |
+            build/libs/terrain-diffusion-neoforge-*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: jar-*
+          merge-multiple: true
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^## / { if (found) exit; if (index($0, "## " v " ") == 1 || $0 == "## " v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "### Which jar?"
+            echo "- **windows**: Windows with any modern GPU (recommended)."
+            echo "- **cuda**: NVIDIA GPUs with CUDA and cuDNN installed (see CUDA_INSTALL.md)."
+            echo "- **cpu**: everything else; uses CoreML on Apple Silicon Macs."
+            echo
+            echo "Requires Minecraft 26.4, NeoForge 26.4.0.34-beta or a newer 26.4 build, and Java 25. No Fabric API is needed. The first time the game starts, the mod downloads the terrain models (about 2.5 GB)."
+            echo
+            echo "Terrain Diffusion NeoForge is an unofficial MIT-licensed port of [Terrain Diffusion](https://github.com/xandergos/terrain-diffusion-mc) by xandergos, maintained by danneko1."
+          } >> notes.md
+          cat notes.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Terrain Diffusion NeoForge ${{ github.ref_name }}
+          body_path: notes.md
+          draft: true
+          files: dist/*.jar
