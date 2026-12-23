@@ -1,7 +1,7 @@
 # Builds the three Terrain Diffusion NeoForge jars (windows/DirectML, cuda, cpu) and attaches them to a draft GitHub release for tags.
 #
 # Release: bump mod_version in gradle.properties, add its section to CHANGELOG.md, then push a tag v<mod_version>
-# (for example v2.3.0-neoforge.1). Pushes, pull requests and manual runs only build and upload workflow artifacts.
+# (for example v2.3.0-neoforge). Pushes, pull requests and manual runs only build and upload workflow artifacts.
 name: Build and Release
 
 on:

@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.3.0-neoforge.1
+## 2.3.0-neoforge
 
 NeoForge 26.4 port based on upstream `develop` (`93e3bbe`, version 2.3.0).
 
